@@ -102,6 +102,10 @@ defmodule Kathikon.MixProject do
       source_url: "https://github.com/AnimaLogica/kathikon",
       extras: extras(),
       assets: %{"docs/screenshots" => "screenshots"},
+      # ExDoc's footer "Hex Preview" / "current file" links go to
+      # preview.hex.pm, which serves raw package files and does not render
+      # markdown. Rewrite them to GitHub, which does.
+      before_closing_body_tag: &docs_before_closing_body_tag/1,
       groups_for_modules: [
         API: ~r/^Kathikon$/,
         Core: ~r/^Kathikon\.(Job|Worker|Config|Telemetry|Timezone|Batch|Cron)(\.|$)/,
@@ -141,6 +145,35 @@ defmodule Kathikon.MixProject do
       ]
     ]
   end
+
+  defp docs_before_closing_body_tag(:html) do
+    blob = "https://github.com/AnimaLogica/kathikon/blob/v#{@version}/"
+    tree = "https://github.com/AnimaLogica/kathikon/tree/v#{@version}"
+
+    """
+    <script>
+    (() => {
+      const blob = #{inspect(blob)};
+      const tree = #{inspect(tree)};
+      for (const a of document.querySelectorAll('a[href*="preview.hex.pm"], a[href*="repo.hex.pm/preview"]')) {
+        try {
+          const path = new URL(a.href).pathname;
+          const file = path.match(/\\/show\\/(.+)$/) || path.match(/\\/preview\\/[^/]+\\/[^/]+\\/(.+)$/);
+          if (file) {
+            a.href = blob + file[1];
+            if (/current file/i.test(a.textContent.trim())) a.textContent = "Source";
+          } else if (/hex preview/i.test(a.textContent.trim())) {
+            a.href = tree;
+            a.textContent = "Source tree";
+          }
+        } catch (_error) {}
+      }
+    })();
+    </script>
+    """
+  end
+
+  defp docs_before_closing_body_tag(_), do: ""
 
   defp extras do
     [
